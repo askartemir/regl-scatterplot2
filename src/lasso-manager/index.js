@@ -174,8 +174,43 @@ export const createLasso = (
 
   const mouseUpHandler = () => {
     isMouseDown = false;
-  };
+    if (type === 'rectangle') {
+      // Delegate to rectangle-specific logic
+      const mousePos = pointNorm(getMousePosition(event));
 
+      if (drawingStage === 1) {
+        spineEnd = mousePos;
+        drawingStage = 2;
+        draw();
+        lassoBrushCenterPos = [spineStart, spineEnd];
+        console.log('rectMouseUpHandler drawingStage 1', drawingStage);
+        console.log('brush center positions:', lassoBrushCenterPos);
+      } else if (drawingStage === 2) {
+        const widthVector = getPerpendicularWidthVector(
+          spineStart,
+          spineEnd,
+          mousePos,
+        );
+        const corners = getRectangleCorners(spineStart, spineEnd, widthVector);
+
+        lassoPos = [];
+        corners.forEach((corner) => lassoPos.push(corner));
+        lassoPos.push(corners[0]); // Close the rectangle
+
+        lassoPosFlat = lassoPos.flat();
+        draw();
+        console.log('rectMouseUpHandler drawingStage 2', drawingStage);
+
+        drawingStage = 0; // Reset drawing stage
+        end(); // Finalize the selection
+        console.log('end() called');
+      }
+      return;
+    }
+
+    // Handle other lasso types if needed
+    console.log('Global mouseUpHandler for other types');
+  };
   const getMousePosition = (event) => {
     const { left, top } = element.getBoundingClientRect();
 
@@ -451,24 +486,229 @@ export const createLasso = (
     lassoPosFlat.push(point[0], point[1]);
   };
 
+  // This is the original rectangle lasso implementation. It was replaced with
+
+  let drawingStage = 0; // 0 = not drawing, 1 = drawing spine, 2 = defining width
+  let spineStart = null;
+  let spineEnd = null;
+
   const extendRectangle = (point) => {
-    const [x, y] = point;
-    const [startX, startY] = lassoPos[0];
-
-    lassoPos[1] = [x, startY];
-    lassoPos[2] = [x, y];
-    lassoPos[3] = [startX, y];
-    lassoPos[4] = [startX, startY];
-
-    lassoPosFlat[2] = x;
-    lassoPosFlat[3] = startY;
-    lassoPosFlat[4] = x;
-    lassoPosFlat[5] = y;
-    lassoPosFlat[6] = startX;
-    lassoPosFlat[7] = y;
-    lassoPosFlat[8] = startX;
-    lassoPosFlat[9] = startY;
+    if (drawingStage === 1) {
+      spineEnd = point;
+      lassoPos = [spineStart, spineEnd];
+      lassoPosFlat = [spineStart[0], spineStart[1], spineEnd[0], spineEnd[1]];
+      console.log('drawingStage 1 completed');
+    } else if (drawingStage === 2) {
+      const widthVector = getPerpendicularWidthVector(
+        spineStart,
+        spineEnd,
+        point,
+      );
+      const corners = getRectangleCorners(spineStart, spineEnd, widthVector);
+      lassoPos = [...corners, corners[0]];
+      lassoPosFlat = lassoPos.flat();
+      console.log('lassoPosFlat', lassoPosFlat);
+    }
+    draw();
+    console.log('extendRectangle', point);
   };
+  const rectangleMouseDownHandler = (event) => {
+    if (type !== 'rectangle') return;
+
+    if (drawingStage === 0) {
+      drawingStage = 1;
+    }
+
+    spineStart = pointNorm(getMousePosition(event));
+    lassoPos = [spineStart];
+    lassoPosFlat = [spineStart[0], spineStart[1]];
+    // isMouseDown = true; //explicitly set true
+    console.log('lassoPos', lassoPos);
+    draw();
+  };
+
+  const rectangleMouseUpHandler = (event) => {
+    if (type !== 'rectangle') return;
+
+    const mousePos = pointNorm(getMousePosition(event));
+
+    if (drawingStage === 1) {
+      spineEnd = mousePos;
+      drawingStage = 2;
+      draw();
+      lassoBrushCenterPos = [spineStart, spineEnd];
+      console.log('rectMouseUpHandler drawingStage 1', drawingStage);
+      console.log('brush center positions:', lassoBrushCenterPos);
+    } else if (drawingStage === 2) {
+      const widthVector = getPerpendicularWidthVector(
+        spineStart,
+        spineEnd,
+        mousePos,
+      );
+      const corners = getRectangleCorners(spineStart, spineEnd, widthVector);
+
+      lassoPos = [];
+      corners.forEach((corner) => lassoPos.push(corner));
+      lassoPos.push(corners[0]); //close the rectangle
+
+      // lassoPos = [...corners, corners[0]];
+      lassoPosFlat = lassoPos.flat();
+      draw();
+      console.log('rectMouseUpHandler drawingStage 2', drawingStage);
+
+      // isMouseDown = false; //explicitly reset to false
+      drawingStage = 0;
+      end();
+      console.log('end() called');
+    }
+  };
+
+  const rectangleMouseMoveHandler = (event) => {
+    if (type !== 'rectangle' || drawingStage === 0) return;
+    const mousePos = pointNorm(getMousePosition(event));
+    extendRectangle(mousePos);
+    console.log('rectangleMouseMoveHandler', mousePos);
+  };
+
+  // element.addEventListener('mousedown', rectangleMouseDownHandler);
+  // // element.addEventListener('mouseup', rectangleMouseUpHandler);
+  element.addEventListener('mousemove', rectangleMouseMoveHandler);
+
+  // Utility functions
+  const getPerpendicularWidthVector = (start, end, cursorPos) => {
+    // Computes perpendicular vector based on cursor distance to spine
+    const spineVector = [end[0] - start[0], end[1] - start[1]];
+    const spineLength = Math.hypot(spineVector[0], spineVector[1]);
+
+    if (spineLength === 0) {
+      return [0.0001, 0.0001];
+    }
+
+    const unitPerpVector = [
+      -spineVector[1] / spineLength,
+      spineVector[0] / spineLength,
+    ];
+
+    const cursorVector = [cursorPos[0] - start[0], cursorPos[1] - start[1]];
+    const projectedLength =
+      cursorVector[0] * unitPerpVector[0] + cursorVector[1] * unitPerpVector[1];
+
+    return [
+      unitPerpVector[0] * projectedLength,
+      unitPerpVector[1] * projectedLength,
+    ];
+  };
+
+  const getRectangleCorners = (start, end, widthVector) => {
+    return [
+      [start[0] + widthVector[0], start[1] + widthVector[1]],
+      [end[0] + widthVector[0], end[1] + widthVector[1]],
+      [end[0] - widthVector[0], end[1] - widthVector[1]],
+      [start[0] - widthVector[0], start[1] - widthVector[1]],
+    ];
+  };
+
+  // const rectangleMouseDownHandler = (event) => {
+  //   if (lassoManager.get('type') !== 'rectangle') return; // only handle rectangle mode
+  //   const mousePos = getMousePosition(event);
+  //   spineStart = pointNorm(mousePos);
+  //   drawingStage = 1;
+  //   };
+
+  // const rectangleMouseMoveHandler = (event) => {
+  //   if (lassoManager.get('type') !== 'rectangle') return;
+  //    //only handle rectangle mode
+  //   const mousePos = getMousePosition(event);
+
+  //   if (drawingStage === 1) {
+  //     spineEnd = pointNorm(mousePos);
+  //     //drawing an arrow with fixed width for visualization
+  //     const arrowLength = 0.05;
+  //     const direction = [
+  //       spineEnd[0] - spineStart[0],
+  //       spineEnd[1] - spineStart[1]
+  //     ];
+  //     const norm = Math.hypot(direction[0], direction[1]);
+  //     if (norm === 0) return;
+
+  //     const unitDir = [direction[0] / norm, direction[1] / norm];
+  //     const fixedEnd = [
+  //       spineStart[0] + unitDir[0] * arrowLength,
+  //       spineStart[1] + unitDir[1] * arrowLength
+  //     ];
+
+  //     lassoPos = [spineStart, fixedEnd];
+  //     lassoPosFlat = lassoPos.flat();
+  //     draw();
+  //   } else if (drawingStage === 2) {
+  //     const widthVector = getPerpendicularWidthVector(spineStart, spineEnd, pointNorm(mousePos));
+  //     extendRectangle(spineStart, spineEnd, widthVector);
+  //   }
+  // };
+
+  // const rectangleMouseUpHandler = (event) => {
+  //   if (lassoManager.get('type') !== 'rectangle') return; //only handle rectangle mode
+
+  //   const mousePos = pointNorm(getMousePosition(event));
+
+  //   if (drawingStage === 1) {
+  //     spineEnd = pointNorm(getMousePosition(event));
+  //     drawingStage = 2;
+  //     lassoPos = [spineStart, spineEnd];
+  //     lassoPosFlat = lassoPos.flat();
+  //     draw();
+  //   } else if (drawingStage === 2) {
+  //     const widthVector = getPerpendicularWidthVector(spineStart, spineEnd, mousePos);
+  //     extendRectangle(spineStart, spineEnd, widthVector);
+  //     drawingStage = 0;
+  //     end(); //finalizes the selection
+  //   }
+  // };
+
+  // element.addEventListener('mouseup', rectangleMouseUpHandler);
+  // element.addEventListener('mousedown', rectangleMouseDownHandler);
+  // element.addEventListener('mousemove', rectangleMouseMoveHandler);
+
+  // // Utility functions
+  // const getPerpendicularWidthVector = (start, end, cursorPos) => {
+  //   // Computes perpendicular vector based on cursor distance to spine
+  //   const spineVector = [end[0] - start[0], end[1] - start[1]];
+  //   const spineLength = Math.hypot(spineVector[0], spineVector[1]);
+  //   const unitPerpVector = [-spineVector[1] / spineLength, spineVector[0] / spineLength];
+
+  //   const cursorVector = [cursorPos[0] - start[0], cursorPos[1] - start[1]];
+  //   const projectedLength = cursorVector[0] * unitPerpVector[0] + cursorVector[1] * unitPerpVector[1];
+
+  //   return [unitPerpVector[0] * projectedLength, unitPerpVector[1] * projectedLength];
+  // };
+
+  // const getRectangleCorners = (start, end, widthVector) => {
+  //   return [
+  //     [start[0] + widthVector[0], start[1] + widthVector[1]],
+  //     [end[0] + widthVector[0], end[1] + widthVector[1]],
+  //     [end[0] - widthVector[0], end[1] - widthVector[1]],
+  //     [start[0] - widthVector[0], start[1] - widthVector[1]],
+  //   ];
+  // };
+  ////////////////////////////////////////////////////////////////////////////////////////////////////////
+  // const extendRectangle = (point) => {
+  //   const [x, y] = point;
+  //   const [startX, startY] = lassoPos[0];
+
+  //   lassoPos[1] = [x, startY];
+  //   lassoPos[2] = [x, y];
+  //   lassoPos[3] = [startX, y];
+  //   lassoPos[4] = [startX, startY];
+
+  //   lassoPosFlat[2] = x;
+  //   lassoPosFlat[3] = startY;
+  //   lassoPosFlat[4] = x;
+  //   lassoPosFlat[5] = y;
+  //   lassoPosFlat[6] = startX;
+  //   lassoPosFlat[7] = y;
+  //   lassoPosFlat[8] = startX;
+  //   lassoPosFlat[9] = startY;
+  // };
 
   const startBrush = (point) => {
     lassoBrushCenterPos.push(point);
@@ -583,6 +823,7 @@ export const createLasso = (
   };
 
   const clear = () => {
+    console.log('clear() was called');
     lassoPos = [];
     lassoPosFlat = [];
     lassoBrushCenterPos = [];
@@ -598,8 +839,13 @@ export const createLasso = (
   const initiatorMouseDownHandler = () => {
     isMouseDown = true;
     isLasso = true;
-    clear();
-    onStart();
+    if (type === 'rectangle') {
+      rectangleMouseDownHandler();
+      return;
+    } else {
+      clear();
+      onStart();
+    }
   };
 
   const initiatorMouseLeaveHandler = () => {
@@ -628,6 +874,7 @@ export const createLasso = (
     switch (newType) {
       case 'rectangle': {
         type = newType;
+        drawingStage = 0;
         extendLasso = extendRectangle;
         // This is on purpose. The start of a rectangle & freeform are the same
         startLasso = extendFreeform;
