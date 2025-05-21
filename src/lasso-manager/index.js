@@ -451,24 +451,99 @@ export const createLasso = (
     lassoPosFlat.push(point[0], point[1]);
   };
 
+  let drawingStage = 0;
+  let spineStart = null;
+  let spineEnd = null;
+
   const extendRectangle = (point) => {
-    const [x, y] = point;
-    const [startX, startY] = lassoPos[0];
+    if (drawingStage === 0) {
+      console.log('extendRectangle called with type:');
+      console.log('lassoType: ', type);
+      spineStart = point;
+      lassoPos = [spineStart];
+      lassoPosFlat = [spineStart[0], spineStart[1]];
+      drawingStage = 1;
+    } else if (drawingStage === 1) {
+      spineEnd = point;
+      lassoPos = [spineStart, spineEnd];
+      lassoPosFlat = [spineStart[0], spineStart[1], spineEnd[0], spineEnd[1]];
+    } else if (drawingStage === 2) {
+      const widthVector = getPerpendicularWidthVector(
+        spineStart,
+        spineEnd,
+        point,
+      );
+      const corners = getRectangleCorners(spineStart, spineEnd, widthVector);
+      lassoPos = [...corners, corners[0]];
+      lassoPosFlat = lassoPos.flat();
+    }
 
-    lassoPos[1] = [x, startY];
-    lassoPos[2] = [x, y];
-    lassoPos[3] = [startX, y];
-    lassoPos[4] = [startX, startY];
-
-    lassoPosFlat[2] = x;
-    lassoPosFlat[3] = startY;
-    lassoPosFlat[4] = x;
-    lassoPosFlat[5] = y;
-    lassoPosFlat[6] = startX;
-    lassoPosFlat[7] = y;
-    lassoPosFlat[8] = startX;
-    lassoPosFlat[9] = startY;
+    draw();
   };
+
+  const rectangleMouseUpHandler = (event) => {
+    console.log('MY REGL-SCATTERPLOT CHANGE IS HERE - V_JUVPATCH');
+    if (drawingStage === 1) {
+      drawingStage = 2;
+    } else if (drawingStage === 2) {
+      drawingStage = 0;
+      end();
+    }
+  };
+
+  element.addEventListener('mouseup', rectangleMouseUpHandler);
+
+  const getPerpendicularWidthVector = (start, end, cursorPos) => {
+    // Computes perpendicular vector based on cursor distance to spine
+    const spineVector = [end[0] - start[0], end[1] - start[1]];
+    const spineLength = Math.hypot(spineVector[0], spineVector[1]);
+
+    if (spineLength === 0) {
+      return [0.0001, 0.0001];
+    }
+
+    const unitPerpVector = [
+      -spineVector[1] / spineLength,
+      spineVector[0] / spineLength,
+    ];
+
+    const cursorVector = [cursorPos[0] - start[0], cursorPos[1] - start[1]];
+    const projectedLength =
+      cursorVector[0] * unitPerpVector[0] + cursorVector[1] * unitPerpVector[1];
+
+    return [
+      unitPerpVector[0] * projectedLength,
+      unitPerpVector[1] * projectedLength,
+    ];
+  };
+
+  const getRectangleCorners = (start, end, widthVector) => {
+    return [
+      [start[0] + widthVector[0], start[1] + widthVector[1]],
+      [end[0] + widthVector[0], end[1] + widthVector[1]],
+      [end[0] - widthVector[0], end[1] - widthVector[1]],
+      [start[0] - widthVector[0], start[1] - widthVector[1]],
+    ];
+  };
+
+  // const extendRectangle = (point) => {
+  //   const [x, y] = point;
+  //   const [startX, startY] = lassoPos[0];
+
+  //   lassoPos[1] = [x, startY];
+  //   lassoPos[2] = [x, y];
+  //   lassoPos[3] = [startX, y];
+  //   lassoPos[4] = [startX, startY];
+
+  //   lassoPosFlat[2] = x;
+  //   lassoPosFlat[3] = startY;
+  //   lassoPosFlat[4] = x;
+  //   lassoPosFlat[5] = y;
+  //   lassoPosFlat[6] = startX;
+  //   lassoPosFlat[7] = y;
+  //   lassoPosFlat[8] = startX;
+  //   lassoPosFlat[9] = startY;
+  // };
 
   const startBrush = (point) => {
     lassoBrushCenterPos.push(point);
@@ -628,6 +703,7 @@ export const createLasso = (
     switch (newType) {
       case 'rectangle': {
         type = newType;
+        drawingStage = 0;
         extendLasso = extendRectangle;
         // This is on purpose. The start of a rectangle & freeform are the same
         startLasso = extendFreeform;

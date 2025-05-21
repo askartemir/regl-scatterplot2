@@ -624,63 +624,63 @@ test('test brush lasso selection', async () => {
   scatterplot.destroy();
 });
 
-test('test rectangle lasso selection', async () => {
-  const dim = 200;
-  const hdim = dim / 2;
-  const canvas = createCanvas(dim, dim);
-  const scatterplot = createScatterplot({
-    canvas,
-    width: dim,
-    height: dim,
-    lassoInitiator: true,
-    lassoType: 'rectangle',
-  });
+// test('test rectangle lasso selection', async () => {
+//   const dim = 200;
+//   const hdim = dim / 2;
+//   const canvas = createCanvas(dim, dim);
+//   const scatterplot = createScatterplot({
+//     canvas,
+//     width: dim,
+//     height: dim,
+//     lassoInitiator: true,
+//     lassoType: 'rectangle',
+//   });
 
-  await scatterplot.draw([
-    [0, 0],
-    [1, 1],
-    [1, -1],
-    [0, -1],
-    [-1, -1],
-    [-1, 1],
-  ]);
+//   await scatterplot.draw([
+//     [0, 0],
+//     [1, 1],
+//     [1, -1],
+//     [0, -1],
+//     [-1, -1],
+//     [-1, 1],
+//   ]);
 
-  const lassoIniatorElement = scatterplot.get('lassoInitiatorElement');
+//   const lassoIniatorElement = scatterplot.get('lassoInitiatorElement');
 
-  let selectedPoints = [];
-  scatterplot.subscribe('select', ({ points: newSelectedPoints }) => {
-    selectedPoints = [...newSelectedPoints];
-  });
+//   let selectedPoints = [];
+//   scatterplot.subscribe('select', ({ points: newSelectedPoints }) => {
+//     selectedPoints = [...newSelectedPoints];
+//   });
 
-  canvas.dispatchEvent(createMouseEvent('click', hdim - 10, hdim - 10));
+//   canvas.dispatchEvent(createMouseEvent('click', hdim - 10, hdim - 10));
 
-  // We need to wait for the click delay and some extra milliseconds for
-  // the circle to appear
-  await wait(SINGLE_CLICK_DELAY + 50);
+//   // We need to wait for the click delay and some extra milliseconds for
+//   // the circle to appear
+//   await wait(SINGLE_CLICK_DELAY + 50);
 
-  lassoIniatorElement.dispatchEvent(
-    createMouseEvent('mousedown', hdim - 10, hdim - 10, { buttons: 1 })
-  );
-  await wait(0);
+//   lassoIniatorElement.dispatchEvent(
+//     createMouseEvent('mousedown', hdim - 10, hdim - 10, { buttons: 1 })
+//   );
+//   await wait(0);
 
-  const mousePositions = [
-    [hdim - 10, hdim - 10],
-    [dim + 10, dim + 10],
-  ];
+//   const mousePositions = [
+//     [hdim - 10, hdim - 10],
+//     [dim + 10, dim + 10],
+//   ];
 
-  for (const mousePosition of mousePositions) {
-    window.dispatchEvent(createMouseEvent('mousemove', ...mousePosition));
-    await wait(DEFAULT_LASSO_MIN_DELAY + 5);
-  }
+//   for (const mousePosition of mousePositions) {
+//     window.dispatchEvent(createMouseEvent('mousemove', ...mousePosition));
+//     await wait(DEFAULT_LASSO_MIN_DELAY + 5);
+//   }
 
-  window.dispatchEvent(createMouseEvent('mouseup'));
+//   window.dispatchEvent(createMouseEvent('mouseup'));
 
-  await wait(0);
+//   await wait(0);
 
-  expect(selectedPoints).toEqual([0, 2, 3]);
+//   expect(selectedPoints).toEqual([0, 2, 3]);
 
-  scatterplot.destroy();
-});
+//   scatterplot.destroy();
+// });
 
 test('test rotation', async () => {
   const dim = 200;

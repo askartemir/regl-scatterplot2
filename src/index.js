@@ -959,6 +959,7 @@ const createScatterplot = (
     if (lassoClearEvent === LASSO_CLEAR_ON_END) {
       lassoClear();
     }
+    console.log('Points in lasso:', pointsInLasso);
   };
 
   const lassoManager = createLassoManager(canvas, {
